@@ -119,13 +119,14 @@ See [plot Command](../commands/plot.md) for more details.
 ## Sequelizer Makes Fake Signals
 
 Sequelizer can also generate fake raw signal data from DNA sequences.  This is useful for testing and development purposes.  You can use the `seqgen` subcommand to create synthetic signals from DNA sequences in FASTA/FASTQ files or just generate random sequences yourself.
-For example, in the `sample_fast5` directory we downloaded you'll find a bunch of FASTQ files (presumably generated from the raw data in the fast5 files located in `sample_fast5/workspace`).  To generate signals from one of these FASTQ files, you can run:
+
+To simulate signals from existing DNA sequences, try using a FASTA or FASTQ input. We have included [sequential_machines.fastq](../data/sequential_machines.fastq), a sample file containing basecalled DNA sequences. You can download it directly from the link or find it in `docs/data/` in your Sequelizer checkout. From the Sequelizer directory, run:
 ```bash
-some_dir $ sequelizer seqgen ./sample_fast5/fastq_runid_2bf4f211a2e2d04662e50f27448cfd99dafbd7ee_0_0.fastq --select 1 -o squiggle1.txt
+sequelizer $ sequelizer seqgen docs/data/sequential_machines.fastq --select 1 -o squiggle1.txt
 seq length 2053
 Average dwell time: 10.000000 (across 2049 positions and 20490 samples)
 ```
-This command will create a synthetic signal for the first read (as directed by `--select 1`) in the specified FASTQ file and save it to `squiggle1.txt`.  It's reporting that it consumed 2053 letters (i.e., A's, C's, G's, and T's) and that it created a signal with 2049 signals that are distributed across 20490 samples (i.e., the samples that a nanopore's analog-to-digital converter would take to produce such a signal).  This is admittedly pretty artifical, if you explore you'll find more realistic options.  Here's what the inside of that file should look like:
+This command will create a synthetic signal for the first read (as directed by `--select 1`) in the specified FASTQ file and save it to `squiggle1.txt`.  It's reporting that it consumed 2053 letters (i.e., A's, C's, G's, and T's) and that it created a signal with 2049 signals that are distributed across 20490 samples (i.e., the samples that a nanopore's analog-to-digital converter would take to produce such a signal).  This is admittedly pretty artificial, if you explore the command you'll find more realistic options.  Here's what the inside of that file should look like:
 ```text
 #6ea6609b-2962-4ac4-a792-5375fb9b2d23
 pos	base	current	sd	dwell
@@ -136,7 +137,24 @@ pos	base	current	sd	dwell
 4	G	-0.591415	1.500000	10.000000
 ...
 ```
-The file contains a header with the read ID, followed by a table with columns for position, base, current in pA (picoamperes), standard deviation, and dwell time (in terms of samples).
+The file contains a header with the read ID, followed by a table with five columns for position, base, expected current level, standard deviation, and dwell time (in terms of samples). With modern K-mer level tables, including the default model used here, the current levels are in standardized units (approximately zero mean and unit standard deviation). Legacy current models give levels in pA. The sampled output uses floating-point values in the model's units; `seqgen` does not yet simulate integer ADC counts.
+
+No input file is needed if you generate a random DNA sequence. For example, generate a 100-base sequence with a fixed random seed, save the DNA sequence as a reference FASTA file, and write its simulated squiggle:
+```bash
+some_dir $ sequelizer seqgen --generate --seq-length 100 --seed 42 --reference reference.fa -o squiggle.txt
+```
+
+Sequelizer's `plot` command recognizes the five-column squiggle format, but its squiggle plotting function is not yet implemented. For now, extract the position and expected-current columns into a two-column file and plot that:
+```bash
+some_dir $ awk 'NF == 5 && $1 ~ /^[0-9]+$/ {print $1 "\t" $3}' squiggle.txt > squiggle_current.txt
+some_dir $ sequelizer plot squiggle_current.txt --title "Synthetic squiggle"
+```
+
+Here is an example of the expected current versus K-mer position, rendered with Gnuplot from the generated squiggle. The 100-base sequence gives 96 positions using the default 5-mer model. The exact waveform may vary across platforms even with the same seed.
+
+<img src="../images/seqgen_squiggle_example.png" alt="Expected current in standardized units for a generated 100-base sequence" width="80%">
+
+Add `--event` to generate a sampled waveform without noise, or `--raw` to add Gaussian noise. To write the noisy samples to a FAST5 file, add `--raw --fast5` and use a `.fast5` output filename.
 
 You can customize the output using various options provided by the `seqgen` command.  See [seqgen Command](../commands/seqgen.md) for more details.
 

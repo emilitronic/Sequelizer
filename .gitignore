@@ -85,6 +85,7 @@ cmake-build-release/
 *.fq
 *.fasta
 *.fastq
+!/docs/data/sequential_machines.fastq
 *.fast5
 *.pod5
 *.bam
