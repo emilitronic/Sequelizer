@@ -129,15 +129,17 @@ Average dwell time: 10.000000 (across 2049 positions and 20490 samples)
 This command will create a synthetic signal for the first read (as directed by `--select 1`) in the specified FASTQ file and save it to `squiggle1.txt`.  It's reporting that it consumed 2053 letters (i.e., A's, C's, G's, and T's) and that it created a signal with 2049 signals that are distributed across 20490 samples (i.e., the samples that a nanopore's analog-to-digital converter would take to produce such a signal).  This is admittedly pretty artificial, if you explore the command you'll find more realistic options.  Here's what the inside of that file should look like:
 ```text
 #6ea6609b-2962-4ac4-a792-5375fb9b2d23
-pos	base	current	sd	dwell
-0	C	1.482633	1.500000	10.000000
-1	A	0.705864	1.500000	10.000000
-2	G	0.093573	1.500000	10.000000
-3	T	1.183438	1.500000	10.000000
-4	G	-0.591415	1.500000	10.000000
+     pos        base         current              sd           dwell
+       0        C           1.482633        1.500000       10.000000
+       1        A           0.705864        1.500000       10.000000
+       2        G           0.093573        1.500000       10.000000
+       3        T           1.183438        1.500000       10.000000
+       4        G          -0.591415        1.500000       10.000000
 ...
 ```
-The file contains a header with the read ID, followed by a table with five columns for position, base, expected current level, standard deviation, and dwell time (in terms of samples). With modern K-mer level tables, including the default model used here, the current levels are in standardized units (approximately zero mean and unit standard deviation). Legacy current models give levels in pA. The sampled output uses floating-point values in the model's units; `seqgen` does not yet simulate integer ADC counts.
+The file contains a header with the read ID, followed by a table with five columns for position, base, expected current level, standard deviation, and dwell time (in terms of samples).
+
+With modern k-mer level tables (that includes the default model used here) the current levels are in standardized units (approximately zero mean and unit standard deviation). Legacy k-mer table current models give levels in pA. The sampled output uses floating-point values in the model's units; `seqgen` does not yet simulate integer ADC counts.
 
 No input file is needed if you generate a random DNA sequence. For example, generate a 100-base sequence with a fixed random seed, save the DNA sequence as a reference FASTA file, and write its simulated squiggle:
 ```bash

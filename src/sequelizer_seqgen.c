@@ -1061,7 +1061,8 @@ int main_seqgen(int argc, char *argv[]) {
         }
       } else {
         // SQUIGGLE MODE (default): Output the three squiggle features
-        fprintf(arguments.output, "pos\tbase\tcurrent\tsd\tdwell\n");
+        fprintf(arguments.output, "%8s\t%-4s\t%12s\t%12s\t%12s\n",
+                "pos", "base", "current", "sd", "dwell");
         float *data = seq_tensor_data_float(squiggle);
         size_t num_positions = seq_tensor_dim(squiggle, 0);
 
@@ -1070,7 +1071,7 @@ int main_seqgen(int argc, char *argv[]) {
           float stddev = data[j * 3 + 1];
           float dwell_time = data[j * 3 + 2];
 
-          fprintf(arguments.output, "%zu\t%c\t%3.6f\t%3.6f\t%3.6f\n",
+          fprintf(arguments.output, "%8zu\t%-4c\t%12.6f\t%12.6f\t%12.6f\n",
                   j,
                   seq->seq.s[j],
                   current,
