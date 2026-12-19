@@ -120,6 +120,10 @@ See [plot Command](../commands/plot.md) for more details.
 
 Sequelizer can also generate fake raw signal data from DNA sequences.  This is useful for testing and development purposes.  You can use the `seqgen` subcommand to create synthetic signals from DNA sequences in FASTA/FASTQ files or just generate random sequences yourself.
 
+A nanopore's ionic current depends on several neighbouring bases occupying its sensing region. A **k-mer** is a string of `k` consecutive bases, and a **k-mer level table** is a lookup table giving the expected current level for each possible k-mer for a particular pore and sequencing chemistry. For example, a 5-mer table has 4^5 = 1024 entries for the possible combinations of A, C, G and T.
+
+`seqgen` slides a window of `k` bases along the input sequence, looking up the expected current level at each position. The default model, `rna_r9.4_180mv_70bps`, uses a 5-mer table (use `sequelizer seqgen -M` or `--list-models` to list the available models). For the first ten bases of the example read below (`CAGTGTACTT`), the first three windows are `CAGTG`, `AGTGT` and `GTGTA`. The model assigns them current levels of 1.482633, 0.705864 and 0.093573, respectively. Each step advances the window by one base, so a sequence of length `n` produces `n - k + 1` squiggle positions. The modern tables and legacy current models supplied with Sequelizer are in its `kmer_models/` directory.
+
 To simulate signals from existing DNA sequences, try using a FASTA or FASTQ input. We have included [sequential_machines.fastq](../data/sequential_machines.fastq), a sample file containing basecalled DNA sequences. You can download it directly from the link or find it in `docs/data/` in your Sequelizer checkout. From the Sequelizer directory, run:
 ```bash
 sequelizer $ sequelizer seqgen docs/data/sequential_machines.fastq --select 1 -o squiggle1.txt
@@ -137,9 +141,13 @@ This command will create a synthetic signal for the first read (as directed by `
        4        G          -0.591415        1.500000       10.000000
 ...
 ```
-The file contains a header with the read ID, followed by a table with five columns for position, base, expected current level, standard deviation, and dwell time (in terms of samples).
+The file contains a header with the read ID, followed by a table with five columns for position, base, expected current level, standard deviation, and dwell time (in terms of samples).  
 
-With modern k-mer level tables (that includes the default model used here) the current levels are in standardized units (approximately zero mean and unit standard deviation). Legacy k-mer table current models give levels in pA. The sampled output uses floating-point values in the model's units; `seqgen` does not yet simulate integer ADC counts.
+With modern k-mer level tables (that includes the default model used here) the current levels are in **standardized units** (approximately zero mean and unit standard deviation), not in pA or integer ADC values. Legacy k-mer table current models give levels in pA. The sampled output uses floating-point values in the model's units; `seqgen` does not yet simulate integer ADC counts.
+
+For modern k-mer models, Sequelizer uses a fixed default standard deviation of 1.5 standardized current units. Legacy models supply their own standard deviations for each K-mer.
+
+Currently, every k-mer gets the same dwell time regardless of the selected pore model. There is no random variation in translocation speed.  The default setting assumes a translocation speed of 400 bases per second and a sampling rate of 4000 samples per second, that's why in the example above the dwell time is 10 samples (4000 / 400 = 10).  The dwell time is currently fixed by the model and sampling rate.
 
 No input file is needed if you generate a random DNA sequence. For example, generate a 100-base sequence with a fixed random seed, save the DNA sequence as a reference FASTA file, and write its simulated squiggle:
 ```bash
@@ -152,11 +160,60 @@ some_dir $ awk 'NF == 5 && $1 ~ /^[0-9]+$/ {print $1 "\t" $3}' squiggle.txt > sq
 some_dir $ sequelizer plot squiggle_current.txt --title "Synthetic squiggle"
 ```
 
-Here is an example of the expected current versus K-mer position, rendered with Gnuplot from the generated squiggle. The 100-base sequence gives 96 positions using the default 5-mer model. The exact waveform may vary across platforms even with the same seed.
+Here is an example of the expected current versus k-mer position, rendered with Gnuplot from the generated squiggle. The 100-base sequence gives 96 positions using the default 5-mer model. The exact waveform may vary across platforms even with the same seed.  Note that this is the classic squiggle shape, each sample represents an entire **event** (i.e., a k-mer), not a series of individual samples, and the dwell time is fixed at 10 samples per event and the waveform is in standardized units, not pA or integer ADC counts as noted above.
 
 <img src="../images/seqgen_squiggle_example.png" alt="Expected current in standardized units for a generated 100-base sequence" width="80%">
 
-Add `--event` to generate a sampled waveform without noise, or `--raw` to add Gaussian noise. To write the noisy samples to a FAST5 file, add `--raw --fast5` and use a `.fast5` output filename.
+But what if you are eager to see actual samples? Add `--event` to generate a sampled waveform without noise, or `--raw` to add Gaussian noise. To write the noisy samples to a FAST5 file, add `--raw --fast5` and use a `.fast5` output filename. For example, generate the noisy sampled signal from the same read using:
+```bash
+sequelizer $ sequelizer seqgen docs/data/sequential_machines.fastq --select 1 --raw --seed 42 -o raw1.txt
+```
+
+The output now has two columns, the sample index and the simulated current value. Here are the first 20 of the 20490 samples (the exact values may vary across platforms):
+
+<pre style="max-height: 10rem; overflow: auto;" tabindex="0" aria-label="First 20 raw signal samples"><code>#6ea6609b-2962-4ac4-a792-5375fb9b2d23
+sample_index    raw_value
+           0     2.827246
+           1     0.130761
+           2     0.747400
+           3    -0.321437
+           4     2.147304
+           5     1.499838
+           6     1.797977
+           7    -1.032934
+           8     2.862720
+           9     1.317346
+          10    -0.521770
+          11    -0.512033
+          12    -0.800701
+          13    -0.148008
+          14     0.886693
+          15     2.515959
+          16     0.973345
+          17     0.230003
+          18     0.878119
+          19    -0.923500
+...</code></pre>
+
+Samples 0 through 9 correspond to the first squiggle position (`CAGTG`), and samples 10 through 19 correspond to the second (`AGTGT`).
+
+You can plot the sampled signal directly with Sequelizer:
+```bash
+sequelizer $ sequelizer plot raw1.txt --title "Synthetic raw signal"
+```
+
+The figure below shows the first 200 samples (50 ms at 4 kHz) of this raw signal, rendered with Gnuplot. Each point represents an individual noisy current sample in standardized units. The interactive plot displays the full read.
+
+<img src="../images/seqgen_raw_example.png" alt="First 200 noisy current samples of the simulated raw signal" width="80%">
+
+You can control the amount of noise with `--sd`, which overrides the model's standard deviation in its current units. For example, reduce the standard deviation from 1.5 to 0.1 and use the same random seed:
+```bash
+sequelizer $ sequelizer seqgen docs/data/sequential_machines.fastq --select 1 --raw --sd 0.1 --seed 42 -o raw_sd01.txt
+```
+
+With less noise, the current levels and their ten-sample dwell times become easier to see. Both plots use the same sample range and vertical scale for comparison.
+
+<img src="../images/seqgen_raw_sd01_example.png" alt="First 200 raw samples with noise standard deviation reduced to 0.1" width="80%">
 
 You can customize the output using various options provided by the `seqgen` command.  See [seqgen Command](../commands/seqgen.md) for more details.
 

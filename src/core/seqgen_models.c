@@ -196,7 +196,9 @@ seq_tensor* squiggle_kmer(int const * sequence, size_t n, bool transform_units, 
     // Populate row [current, stddev, dwell]
     data[i * 3 + 0] = lookup_mean[kmer_index];            // current from (decimated) model
 
-    if (lookup_stddev) {
+    if (params->params.kmer.override_sd) {
+      data[i * 3 + 1] = params->params.kmer.noise_sd;
+    } else if (lookup_stddev) {
       data[i * 3 + 1] = lookup_stddev[kmer_index];        // stdev from (decimated) model
     } else {
       data[i * 3 + 1] = cached_model->default_stddev;     // stddev default value

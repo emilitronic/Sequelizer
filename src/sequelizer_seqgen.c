@@ -583,6 +583,7 @@ static struct argp_option options[] = {
   {"rescale",        1,  0,            0, "Rescale network output"},
   {"no-rescale",     2,  0, OPTION_ALIAS, "Don't rescale network output"},
   {"raw",           'r', 0,            0, "Generate raw signal from squiggle events"},
+  {"sd",             3, "value",      0, "Override noise standard deviation in model units (default: model value)"},
   {"event",         'e', 0,            0, "Generate event signal from squiggle"},
   {"fast5",         'f', 0,            0, "Output signals in Fast5/HDF5 format (requires --raw and -o)"},
   {"srate",         's', "rate",       0, "Sampling rate in kHz (default: 4.0)"},
@@ -608,6 +609,8 @@ struct arguments {
   char *prefix;
   bool rescale;
   bool generate_raw;
+  bool override_sd;
+  float noise_sd;
   bool generate_event;
   bool generate_sequences;
   bool output_fast5;
@@ -670,6 +673,16 @@ static int parse_arg(int key, char *arg, struct argp_state *state) {
     case 2:
       arguments->rescale = false;
       break;
+    case 3: {
+      char *end;
+      float sd = strtof(arg, &end);
+      if (end == arg || *end != '\0' || !isfinite(sd) || sd < 0.0f) {
+        argp_error(state, "Standard deviation must be a finite non-negative number: %s", arg);
+      }
+      arguments->override_sd = true;
+      arguments->noise_sd = sd;
+      break;
+    }
     case 'r':
       arguments->generate_raw = true;
       break;
@@ -758,6 +771,8 @@ int main_seqgen(int argc, char *argv[]) {
   arguments.prefix = "";
   arguments.rescale = true;
   arguments.generate_raw = false;
+  arguments.override_sd = false;
+  arguments.noise_sd = 0.0f;
   arguments.generate_event = false;
   arguments.generate_sequences = false;
   arguments.output_fast5 = false;
@@ -982,7 +997,9 @@ int main_seqgen(int argc, char *argv[]) {
           .model_name = arguments.model_name,
           .models_dir = arguments.models_dir,
           .kmer_size = arguments.kmer_size,
-          .sample_rate_khz = arguments.sample_rate_khz
+          .sample_rate_khz = arguments.sample_rate_khz,
+          .override_sd = arguments.override_sd,
+          .noise_sd = arguments.noise_sd
         }
       }
     };

@@ -37,6 +37,8 @@ struct kmer_gen_model_params {
   const char *models_dir;     // base directory (default: "kmer_models")
   int kmer_size;              // k-mer size: CAN CHOOSE if not > kmer_size of model you LOAD (5, 6, or 9)
   float sample_rate_khz;      // Default: 4.0
+  bool override_sd;           // Use a common standard deviation instead of model values
+  float noise_sd;             // Standard deviation in model units
 };
 
 struct neural_gen_model_params {
